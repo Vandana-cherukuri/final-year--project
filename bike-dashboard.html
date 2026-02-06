@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bike Security & Safety Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .animate-pulse-custom {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 min-h-screen">
+    <div id="app" class="p-4 max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-6 mb-6 border border-white/20">
+            <div class="flex items-center justify-between flex-wrap gap-4">
+                <div>
+                    <h1 class="text-3xl font-bold text-white flex items-center gap-3">
+                        🛡️ Bike Security & Safety System
+                    </h1>
+                    <p class="text-gray-300 mt-1">Real-time monitoring and alerts</p>
+                </div>
+                <div class="flex gap-3">
+                    <button id="connectBtn" onclick="connectToESP32()" class="bg-red-500 text-white px-4 py-2 rounded-lg font-semibold transition-all hover:bg-red-600">
+                        🔴 Connect ESP32
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <!-- System Mode -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/20">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-2xl">⚡</span>
+                    <span id="modeStatus" class="px-3 py-1 rounded-full text-xs font-bold bg-red-500 text-white">
+                        PARKED
+                    </span>
+                </div>
+                <h3 class="text-white font-semibold">System Mode</h3>
+                <button onclick="toggleMode()" class="mt-2 w-full bg-purple-500 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-all">
+                    Toggle Mode
+                </button>
+            </div>
+
+            <!-- Motion Detection -->
+            <div id="motionCard" class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/20">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-2xl">⚠️</span>
+                    <span id="motionIcon" class="text-2xl">✅</span>
+                </div>
+                <h3 class="text-white font-semibold">Motion Sensor</h3>
+                <p id="motionText" class="text-sm text-gray-300 mt-1">No threats detected</p>
+            </div>
+
+            <!-- Drowsiness Counter -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/20">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-2xl">👁️</span>
+                    <span id="drowsinessCount" class="text-2xl font-bold text-white">0</span>
+                </div>
+                <h3 class="text-white font-semibold">Safety Alerts</h3>
+                <p class="text-sm text-gray-300 mt-1">Drowsiness/Distraction</p>
+            </div>
+
+            <!-- Total Alerts -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/20">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-2xl">🔔</span>
+                    <span id="totalAlerts" class="text-2xl font-bold text-white">0</span>
+                </div>
+                <h3 class="text-white font-semibold">Total Alerts</h3>
+                <button onclick="clearAlerts()" class="mt-2 text-xs text-orange-400 hover:text-orange-300 underline">
+                    Clear History
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Camera Feed -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        📷 ESP32-CAM Feed
+                    </h2>
+                    <button onclick="manualCapture()" class="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+                        📷 Capture Now
+                    </button>
+                </div>
+                
+                <div class="bg-black/50 rounded-lg overflow-hidden aspect-video flex items-center justify-center">
+                    <img id="cameraImage" src="" alt="" class="w-full h-full object-cover hidden">
+                    <div id="cameraPlaceholder" class="text-center text-gray-400">
+                        <div class="text-6xl mb-2">📷</div>
+                        <p>No image captured yet</p>
+                        <p class="text-sm mt-1">Waiting for theft alert or manual capture...</p>
+                    </div>
+                </div>
+                
+                <div id="captureTime" class="mt-3 text-sm text-gray-300 hidden">
+                    <p class="flex items-center gap-2">
+                        🕐 Last captured: <span id="captureTimestamp"></span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Alert Log -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                    🔔 Live Alert Log
+                </h2>
+                
+                <div id="alertLog" class="space-y-2 max-h-96 overflow-y-auto custom-scrollbar">
+                    <div class="text-center text-gray-400 py-8">
+                        <div class="text-5xl mb-2">🛡️</div>
+                        <p>No alerts yet</p>
+                        <p class="text-sm mt-1">System is monitoring...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ESP32 Configuration -->
+        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20 mt-6">
+            <h2 class="text-xl font-bold text-white mb-4">ESP32-CAM Configuration</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-300 mb-2">
+                        ESP32-CAM IP Address
+                    </label>
+                    <input
+                        type="text"
+                        id="esp32IP"
+                        value="192.168.1.100"
+                        class="w-full bg-black/30 border border-white/20 rounded-lg px-4 py-2 text-white"
+                        placeholder="192.168.1.100"
+                    />
+                </div>
+                <div class="flex items-end gap-2">
+                    <button onclick="connectToESP32()" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-semibold transition-all">
+                        Reconnect to ESP32
+                    </button>
+                    <button onclick="testTheftAlert()" class="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-semibold transition-all">
+                        🚨 Test Alert
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mt-4 p-4 bg-black/30 rounded-lg">
+                <p class="text-sm text-gray-300">
+                    <strong class="text-white">Connection Status:</strong> 
+                    <span id="connectionStatus" class="text-red-400">🔴 Disconnected</span>
+                </p>
+                <p class="text-sm text-gray-300 mt-2">
+                    <strong class="text-white">Available Endpoints:</strong>
+                </p>
+                <ul class="text-sm text-gray-300 mt-2 space-y-1 list-disc list-inside">
+                    <li><code class="text-cyan-400">http://<span class="esp32-ip-display">192.168.1.100</span>/capture</code> - Capture image</li>
+                    <li><code class="text-cyan-400">http://<span class="esp32-ip-display">192.168.1.100</span>/stream</code> - Live video stream</li>
+                    <li><code class="text-cyan-400">http://<span class="esp32-ip-display">192.168.1.100</span>/alerts</code> - Get alerts (JSON)</li>
+                    <li><code class="text-cyan-400">http://<span class="esp32-ip-display">192.168.1.100</span>/status</code> - System status</li>
+                </ul>
+                <div class="mt-4">
+                    <a id="streamLink" href="http://192.168.1.100/stream" target="_blank" class="inline-block bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+                        📹 Open Live Stream
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let isConnected = false;
+        let pollingInterval = null;
+        let alerts = [];
+        let systemMode = 'parked';
+        let drowsinessCount = 0;
+
+        // Get ESP32 IP from input
+        function getESP32IP() {
+            return document.getElementById('esp32IP').value;
+        }
+
+        // Update IP displays
+        function updateIPDisplays() {
+            const ip = getESP32IP();
+            document.querySelectorAll('.esp32-ip-display').forEach(el => {
+                el.textContent = ip;
+            });
+            document.getElementById('streamLink').href = `http://${ip}/stream`;
+        }
+
+        // Connect to ESP32
+        async function connectToESP32() {
+            const ip = getESP32IP();
+            updateIPDisplays();
+            
+            try {
+                const response = await fetch(`http://${ip}/status`);
+                if (response.ok) {
+                    const data = await response.json();
+                    isConnected = true;
+                    document.getElementById('connectionStatus').innerHTML = '🟢 Connected';
+                    document.getElementById('connectBtn').innerHTML = '🟢 Connected';
+                    document.getElementById('connectBtn').className = 'bg-green-500 text-white px-4 py-2 rounded-lg font-semibold';
+                    
+                    addAlert({
+                        type: 'info',
+                        message: `✅ Connected to ESP32-CAM at ${data.ip}`,
+                        severity: 'info'
+                    });
+                    
+                    startPolling();
+                } else {
+                    throw new Error('Connection failed');
+                }
+            } catch (error) {
+                console.error('Failed to connect:', error);
+                alert(`Failed to connect to ESP32-CAM at ${ip}.\n\nPlease check:\n1. IP address is correct\n2. ESP32 is powered on\n3. Both devices are on same network\n\nDemo mode activated.`);
+                
+                isConnected = false;
+                document.getElementById('connectionStatus').innerHTML = '🔴 Disconnected (Demo Mode)';
+                addAlert({
+                    type: 'info',
+                    message: '⚠️ Demo mode - Using simulated data',
+                    severity: 'info'
+                });
+            }
+        }
+
+        // Start polling for alerts
+        function startPolling() {
+            if (pollingInterval) clearInterval(pollingInterval);
+            
+            pollingInterval = setInterval(async () => {
+                if (!isConnected) return;
+                
+                try {
+                    const ip = getESP32IP();
+                    const response = await fetch(`http://${ip}/alerts`);
+                    const data = await response.json();
+                    
+                    if (data.messages && data.messages.length > 0) {
+                        data.messages.forEach(alert => {
+                            addAlert(alert);
+                        });
+                    }
+                    
+                    if (data.drowsinessCount) {
+                        drowsinessCount = data.drowsinessCount;
+                        document.getElementById('drowsinessCount').textContent = drowsinessCount;
+                    }
+                    
+                    if (data.motion) {
+                        showMotionAlert();
+                    }
+                } catch (error) {
+                    console.error('Polling error:', error);
+                }
+            }, 1000);
+        }
+
+        // Add alert to log
+        function addAlert(alertData) {
+            const alert = {
+                ...alertData,
+                timestamp: new Date().toLocaleString(),
+                id: Date.now() + Math.random()
+            };
+            
+            alerts.unshift(alert);
+            alerts = alerts.slice(0, 50);
+            
+            updateAlertLog();
+            updateTotalAlerts();
+            
+            if (alertData.type === 'theft') {
+                showMotionAlert();
+                manualCapture();
+            } else if (alertData.type === 'drowsiness' || alertData.type === 'distraction') {
+                drowsinessCount++;
+                document.getElementById('drowsinessCount').textContent = drowsinessCount;
+            }
+        }
+
+        // Update alert log display
+        function updateAlertLog() {
+            const logContainer = document.getElementById('alertLog');
+            
+            if (alerts.length === 0) {
+                logContainer.innerHTML = `
+                    <div class="text-center text-gray-400 py-8">
+                        <div class="text-5xl mb-2">🛡️</div>
+                        <p>No alerts yet</p>
+                        <p class="text-sm mt-1">System is monitoring...</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            logContainer.innerHTML = alerts.map(alert => {
+                const severityClass = getSeverityClass(alert.severity);
+                return `
+                    <div class="p-3 rounded-lg border-l-4 ${severityClass}">
+                        <p class="font-semibold">${alert.message}</p>
+                        <p class="text-xs mt-1 opacity-75 flex items-center gap-1">
+                            🕐 ${alert.timestamp}
+                        </p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Get severity color class
+        function getSeverityClass(severity) {
+            switch(severity) {
+                case 'critical': return 'bg-red-100 border-red-500 text-red-800';
+                case 'warning': return 'bg-yellow-100 border-yellow-500 text-yellow-800';
+                case 'info': return 'bg-blue-100 border-blue-500 text-blue-800';
+                default: return 'bg-gray-100 border-gray-500 text-gray-800';
+            }
+        }
+
+        // Update total alerts counter
+        function updateTotalAlerts() {
+            document.getElementById('totalAlerts').textContent = alerts.length;
+        }
+
+        // Show motion alert
+        function showMotionAlert() {
+            const card = document.getElementById('motionCard');
+            card.className = 'bg-red-500/30 border-red-500 backdrop-blur-lg rounded-xl p-4 border animate-pulse-custom';
+            document.getElementById('motionIcon').textContent = '🚨';
+            document.getElementById('motionText').textContent = 'ALERT ACTIVE!';
+            
+            setTimeout(() => {
+                card.className = 'bg-white/10 backdrop-blur-lg rounded-xl p-4 border border-white/20';
+                document.getElementById('motionIcon').textContent = '✅';
+                document.getElementById('motionText').textContent = 'No threats detected';
+            }, 5000);
+        }
+
+        // Manual capture
+        async function manualCapture() {
+            const ip = getESP32IP();
+            
+            try {
+                const response = await fetch(`http://${ip}/capture`);
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const imageUrl = URL.createObjectURL(blob);
+                    displayImage(imageUrl);
+                } else {
+                    throw new Error('Capture failed');
+                }
+            } catch (error) {
+                console.error('Capture error:', error);
+                // Fallback to demo image
+                displayImage(`https://picsum.photos/640/480?random=${Date.now()}`);
+            }
+            
+            addAlert({
+                type: 'info',
+                message: '📷 Manual capture triggered',
+                severity: 'info'
+            });
+        }
+
+        // Display captured image
+        function displayImage(imageUrl) {
+            const img = document.getElementById('cameraImage');
+            const placeholder = document.getElementById('cameraPlaceholder');
+            const captureTime = document.getElementById('captureTime');
+            const timestamp = document.getElementById('captureTimestamp');
+            
+            img.src = imageUrl;
+            img.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+            captureTime.classList.remove('hidden');
+            timestamp.textContent = new Date().toLocaleString();
+        }
+
+        // Test theft alert
+        async function testTheftAlert() {
+            const ip = getESP32IP();
+            
+            try {
+                await fetch(`http://${ip}/trigger`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: 'theft' })
+                });
+            } catch (error) {
+                console.log('Manual test trigger');
+            }
+            
+            addAlert({
+                type: 'theft',
+                message: '🚨 Test Theft Alert! Vibration detected',
+                severity: 'critical'
+            });
+            manualCapture();
+        }
+
+        // Toggle system mode
+        function toggleMode() {
+            systemMode = systemMode === 'parked' ? 'ignition' : 'parked';
+            const modeStatus = document.getElementById('modeStatus');
+            
+            if (systemMode === 'parked') {
+                modeStatus.textContent = 'PARKED';
+                modeStatus.className = 'px-3 py-1 rounded-full text-xs font-bold bg-red-500 text-white';
+            } else {
+                modeStatus.textContent = 'IGNITION';
+                modeStatus.className = 'px-3 py-1 rounded-full text-xs font-bold bg-green-500 text-white';
+            }
+            
+            addAlert({
+                type: 'info',
+                message: `System mode changed to: ${systemMode.toUpperCase()}`,
+                severity: 'info'
+            });
+        }
+
+        // Clear all alerts
+        function clearAlerts() {
+            alerts = [];
+            drowsinessCount = 0;
+            updateAlertLog();
+            updateTotalAlerts();
+            document.getElementById('drowsinessCount').textContent = '0';
+        }
+
+        // Update IP displays when input changes
+        document.getElementById('esp32IP').addEventListener('input', updateIPDisplays);
+
+        // Initialize
+        updateIPDisplays();
+    </script>
+</body>
+</html>
